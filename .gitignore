@@ -1,0 +1,23 @@
+# Models, datasets, captures, logs: never commit
+*.pkl
+*.joblib
+*.csv
+*.pcap
+*.pcapng
+*.log
+models/
+ai_output/
+alerts/
+
+# Secrets and lab leftovers
+.env
+.env.*
+!.env.example
+pass.txt
+hydra.restore
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
