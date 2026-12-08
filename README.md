@@ -6,11 +6,17 @@ Runtime pipeline and lab experiments for **A Hybrid Two-Stage Network IDS Using 
 
 ## Overview
 
-The system combines signature-based detection (Suricata, 30 rules) with a two-stage Random Forest classifier on CICFlowMeter flow features. Stage 1 is a binary attack/benign gate. Stage 2 classifies confirmed attacks into 14 attack types. Suricata alerts and ML predictions are correlated and shown on a dashboard.
+The system combines signature-based detection (Suricata, 30 rules) with a two-stage Random Forest classifier on CICFlowMeter flow features. Stage 1 is a binary attack/benign gate. Stage 2 classifies flows flagged as attacks into 14 attack types. Suricata alerts and ML predictions are correlated and shown on a dashboard.
 
 ## Pipeline
 
-> PCAP → Suricata → CICFlowMeter → preprocessing → Stage 1 (binary) → Stage 2 (multiclass) → alert aggregation → dashboard
+```text
+PCAP
+├─► Branch A: Suricata (30 rules) ─► alerts
+└─► Branch B: CICFlowMeter ─► preprocessing ─► Stage 1 (binary) ─► Stage 2 (multiclass) ─► predictions
+
+alerts + predictions ─► alert aggregation ─► dashboard
+```
 
 An automated script runs the full cycle in about 90 seconds per capture.
 
@@ -27,16 +33,33 @@ An automated script runs the full cycle in about 90 seconds per capture.
 ## Results (from the paper)
 
 - Stage 1 (binary): 99.49% macro F1 and 0.52% missed-attack rate on the CIC-IDS2017 test set.
-- Stage 2 (multiclass): 0.9023 macro F1 over 14 attack types.
+- Stage 2 (multiclass): 0.9023 macro F1 for a 15-class model (14 attack types + BENIGN) on the full CIC-IDS2017 test set.
+- The two stages were evaluated separately, not end-to-end.
 
 ## Live lab experiment
 
-Attacks from Kali Linux in VMware against OWASP Juice Shop (Docker): Hydra brute force, OWASP ZAP scan, and hping3 SYN flood. All three captures were classified as benign by the ML stages. Analysis: distribution shift (loopback capture versus the Ethernet-based training data) and flow features that cannot see payloads. Suricata signatures are the complementary layer for payload-level attacks.
+Three attack scenarios were run in a VMware and Docker lab (Kali Linux tools against OWASP Juice Shop). Traffic was captured with `tcpdump` on the loopback interface (`lo`, filter `tcp port 8080`), converted to flows with CICFlowMeter, and classified by the multiclass model.
+
+| Scenario | Setup | Flows | Multiclass result |
+|---|---|---|---|
+| Web brute force (Hydra) | 500 passwords, 16 threads, about 2 minutes, login endpoint | 2,296 | 100% BENIGN (mean proba_BENIGN 99.46%) |
+| XSS scan (OWASP ZAP) | Automated Scan against `localhost:8080`, stopped at about 20% | 81 | 100% BENIGN (mean proba_BENIGN 75.10%; max non-BENIGN 38% toward Heartbleed) |
+| SYN flood (hping3) | `--flood`, port 8080, under 30 seconds | 6 | 100% BENIGN (mean proba_BENIGN 98.67%) |
+
+Only the multiclass model was applied to these captures; it classified all three as BENIGN. The binary gate (Stage 1) was not run on them.
+
+Likely causes:
+
+- **Distribution shift:** the lab traffic was captured on a loopback interface through Docker, while the training data (CIC-IDS2017) comes from Ethernet captures across multiple machines. Timing (inter-arrival time, flow duration) and packet-size distributions are likely to differ.
+- **Payload-blind features:** HTTP brute force and XSS have flow statistics that are close to normal HTTP traffic, and the model is also weak on these classes on the benchmark test set.
+- **Too few flows for DoS:** the hping3 capture produced only 6 flows, which is not enough to draw conclusions about DoS detection.
+
+The ZAP session had lower BENIGN probability than the other two, which suggests the model saw some anomaly but did not map it to the XSS class. Suricata rules are intended to complement the flow-based model for payload-level attacks; they were not evaluated on these captures.
 
 ## Limitations
 
-- The ML stages are trained on public datasets; lab traffic differs from them, and all three lab attacks were missed.
+- The models are trained on public datasets and lab traffic differs from them. The multiclass model classified all three lab captures as BENIGN, and the binary gate was not run on them.
 - Stage 1 uses a lowered threshold (0.2) to miss fewer attacks; the cost is more benign flows being flagged (false positives).
-- Stage 2 labels a flow `ATTACK_UNCERTAIN` when its top attack probability is below 0.005, a floor chosen empirically so that rare classes (e.g. SQL Injection with 17 samples, Infiltration with 29) are not all pushed to uncertain; their low confidence points to the need for more real-world training data.
-- The dashboard demo runs on synthetic PCAPs (`generate_pcap.py`), so its BENIGN share (73-75%) reflects that fixed attack mix, not natural traffic.
+- Stage 2 labels a flow `ATTACK_UNCERTAIN` when its top attack probability is below 0.005, a floor chosen empirically so that rare classes (e.g. SQL Injection with 17 training samples, Infiltration with 29) are not all pushed to uncertain. Per-class results for these classes rest on very few test samples (4 SQL Injection, 7 Infiltration).
+- The dashboard demo runs on synthetic PCAPs (`generate_pcap.py`), so its BENIGN share (73-75%) reflects that fixed traffic mix, not natural traffic.
 - This repository is not self-contained: the scripts expect model files and `AI/prepare_lab_csv.py` outside the repo. Set `MODEL_DIR`, `BINARY_MODEL` and `BINARY_LE` as environment variables.
