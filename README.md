@@ -6,13 +6,13 @@ Runtime pipeline and lab experiments for **A Hybrid Two-Stage Network IDS Using 
 
 ## Overview
 
-The system combines signature-based detection (Suricata, 30 rules) with a two-stage Random Forest classifier on CICFlowMeter flow features. Stage 1 is a binary attack/benign gate. Stage 2 classifies flows flagged as attacks into 14 attack types. Suricata alerts and ML predictions are correlated and shown on a dashboard.
+The system combines signature-based detection (Suricata, 24 rules) with a two-stage Random Forest classifier on CICFlowMeter flow features. Stage 1 is a binary attack/benign gate. Stage 2 classifies flows flagged as attacks into 14 attack types. Suricata alerts and ML predictions are correlated and shown on a dashboard.
 
 ## Pipeline
 
 ```text
 PCAP
-├─► Branch A: Suricata (30 rules) ─► alerts
+├─► Branch A: Suricata (24 rules) ─► alerts
 └─► Branch B: CICFlowMeter ─► preprocessing ─► Stage 1 (binary) ─► Stage 2 (multiclass) ─► predictions
 
 alerts + predictions ─► alert aggregation ─► dashboard
@@ -63,3 +63,4 @@ The ZAP session had lower BENIGN probability than the other two, which suggests 
 - Stage 2 labels a flow `ATTACK_UNCERTAIN` when its top attack probability is below 0.005, a floor chosen empirically so that rare classes (e.g. SQL Injection with 17 training samples, Infiltration with 29) are not all pushed to uncertain. Per-class results for these classes rest on very few test samples (4 SQL Injection, 7 Infiltration).
 - The dashboard demo runs on synthetic PCAPs (`generate_pcap.py`), so its BENIGN share (73-75%) reflects that fixed traffic mix, not natural traffic.
 - This repository is not self-contained: the scripts expect model files and `AI/prepare_lab_csv.py` outside the repo. Set `MODEL_DIR`, `BINARY_MODEL` and `BINARY_LE` as environment variables.
+- The paper reports 30 Suricata rules; the rules file currently loaded by the pipeline contains 24.
