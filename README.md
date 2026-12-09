@@ -6,13 +6,13 @@ Runtime pipeline and lab experiments for **A Hybrid Two-Stage Network IDS Using 
 
 ## Overview
 
-The system combines signature-based detection (Suricata, 30 rules) with a two-stage Random Forest classifier on CICFlowMeter flow features. Stage 1 is a binary attack/benign gate. Stage 2 classifies flows flagged as attacks into 14 attack types. Suricata alerts and ML predictions are correlated and shown on a dashboard.
+The system combines signature-based detection (Suricata) with a two-stage Random Forest classifier on CICFlowMeter flow features. Stage 1 is a binary attack/benign gate. Stage 2 classifies flows flagged as attacks into 14 attack types. Suricata alerts and ML predictions are correlated and shown on a dashboard.
 
 ## Pipeline
 
 ```text
 PCAP
-├─► Branch A: Suricata (30 rules) ─► alerts
+├─► Branch A: Suricata ─► alerts
 └─► Branch B: CICFlowMeter ─► preprocessing ─► Stage 1 (binary) ─► Stage 2 (multiclass) ─► predictions
 
 alerts + predictions ─► alert aggregation ─► dashboard
